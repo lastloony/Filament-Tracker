@@ -19,6 +19,7 @@ import { ApiError } from '../api/client'
 import { COLOR_PALETTE } from '../colors'
 import { ColorSwatch } from '../components/ColorSwatch'
 import { DesktopUpdates } from '../components/DesktopUpdates'
+import type { DesktopUpdateState } from '../useDesktopUpdates'
 import { DesktopBackups } from '../components/DesktopBackups'
 
 function NameTable({
@@ -225,7 +226,7 @@ function ReorderRulesSection({
   )
 }
 
-export function Settings({ desktop = false }: { desktop?: boolean }) {
+export function Settings({ desktop = false, updates }: { desktop?: boolean; updates: DesktopUpdateState }) {
   const [brands, setBrands] = useState<Brand[]>([])
   const [materials, setMaterials] = useState<Material[]>([])
   const [currencies, setCurrencies] = useState<Currency[]>([])
@@ -288,7 +289,7 @@ export function Settings({ desktop = false }: { desktop?: boolean }) {
       <h1>Настройки</h1>
       {error && <p role="alert">{error}</p>}
 
-      {desktop && <DesktopUpdates />}
+      {desktop && <DesktopUpdates updates={updates} />}
       {desktop && <DesktopBackups />}
 
       <div className="chart-grid">

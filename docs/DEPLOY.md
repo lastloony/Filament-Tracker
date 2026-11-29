@@ -55,6 +55,7 @@ cp .env.example .env
 cp caddy/Caddyfile.example caddy/Caddyfile
 # заменить your-domain.example на реальный домен
 
+mkdir -p data
 docker compose up -d --build
 docker compose logs -f caddy   # убедиться, что сертификат Let's Encrypt выпустился
 ```
@@ -136,13 +137,53 @@ bantime = 3600
 
 ## 6. Обновление приложения
 
+На VPS обновлением управляет администратор. Для скрипта нужны Python 3.11+,
+Git, Docker Compose v2 с поддержкой `up --wait` и доступ оператора на запись
+в каталог `data`. Используется штатный bind mount `./data:/app/data` с SQLite.
+Получите скрипт в рабочей копии репозитория, где уже запущен Compose-проект.
+
 ```bash
 cd /opt/filament-tracker
-git pull
-docker compose up -d --build
+python3 scripts/deploy-update.py check
+python3 scripts/deploy-update.py apply
 ```
 
-Alembic-миграции накатываются автоматически при старте `backend` (см. `backend/Dockerfile`).
+`check` сравнивает запущенную версию с последним стабильным GitHub Release и
+возвращает ненулевой код при ошибке. Для фоновой проверки можно добавить в
+`crontab` оператора, например
+
+```cron
+0 */6 * * * cd /opt/filament-tracker && /usr/bin/python3 scripts/deploy-update.py check
+```
+
+`apply` загружает опубликованный Git-тег с официального GitHub-репозитория по
+HTTPS, проверяет Git-объекты и версии в манифестах, затем собирает образы из
+этого коммита, пока старая версия работает. Конфигурация Compose, Caddy и `.env`
+берутся с VPS. Перед запуском новой версии скрипт останавливает сервисы
+и сохраняет SQLite в `backups/deploy-*/before-update.db`. При старте `backend`
+применяет Alembic-миграции. Скрипт проверяет frontend, `/api/health` и точную
+версию в `/api/version` перед запуском Caddy. Если проверка не пройдёт, он
+восстановит прежние образы и предмиграционную копию базы.
+
+Если деплой прерван или после выпуска нужно вернуться к прежней версии, выполните
+
+```bash
+python3 scripts/deploy-update.py rollback
+```
+
+При ручном откате после успешного деплоя скрипт сохраняет данные после обновления
+в `backups/deploy-*/before-rollback.db` перед восстановлением предыдущей базы.
+Для перезапуска на выбранной версии используйте сохранённый Compose override.
+
+```bash
+docker compose -f docker-compose.yml -f .deploy/active.json up -d --no-build --pull never
+```
+
+Храните этот файл, `backups/deploy-*` и образы с тегами `rollback-*`, пока нужен
+откат. Для первой проверки на тестовом VPS запустите предыдущий выпуск, создайте
+пробную запись и выполните `check`, затем `apply` после публикации нового релиза.
+Сверьте версию и данные по инструкциям ниже, затем проверьте `rollback` и
+повторное применение релиза.
 
 ## 7. Проверка после деплоя
 

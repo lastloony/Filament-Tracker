@@ -207,6 +207,15 @@ main {
   width: auto;
 }
 
+.quick-consumption-filters {
+  align-items: flex-end;
+}
+
+.quick-consumption-filters label {
+  min-width: 0;
+  max-width: 100%;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -314,6 +323,13 @@ th.sortable {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 20px;
+}
+
+.update-notice {
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
 }
 
 .chart-card {
