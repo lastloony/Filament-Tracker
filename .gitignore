@@ -228,3 +228,5 @@ AGENTS.md
 # SQLite volume
 /data/
 backend/data/
+/.deploy/
+/backups/

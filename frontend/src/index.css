@@ -325,6 +325,13 @@ th.sortable {
   gap: 20px;
 }
 
+.update-notice {
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+
 .chart-card {
   min-width: 0;
   padding: 16px 20px 20px;

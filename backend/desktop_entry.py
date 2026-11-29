@@ -88,7 +88,7 @@ def main() -> None:
     app.dependency_overrides[get_current_user] = desktop_user
     from app.desktop_updates import register_updates
 
-    register_updates(app, desktop_user)
+    register_updates(app, desktop_user, data_dir)
     from app.desktop_backups import register_backups
 
     register_backups(app, desktop_user, data_dir / "filament.db")

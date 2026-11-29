@@ -6,6 +6,8 @@ import { FilamentList } from './pages/FilamentList'
 import { FilamentForm } from './pages/FilamentForm'
 import { Stats } from './pages/Stats'
 import { Settings } from './pages/Settings'
+import { DesktopUpdateNotice } from './components/DesktopUpdates'
+import { useDesktopUpdates } from './useDesktopUpdates'
 import { logout as apiLogout, me } from './api/auth'
 
 type AuthState = 'checking' | 'authenticated' | 'anonymous'
@@ -13,6 +15,7 @@ type AuthState = 'checking' | 'authenticated' | 'anonymous'
 function App() {
   const [authState, setAuthState] = useState<AuthState>('checking')
   const [desktop, setDesktop] = useState(false)
+  const updates = useDesktopUpdates(desktop && authState === 'authenticated')
 
   useEffect(() => {
     me()
@@ -57,6 +60,7 @@ function App() {
             </button>}
           </nav>
           <main>
+            {desktop && <DesktopUpdateNotice updates={updates} />}
             <Routes>
               <Route path="/" element={<Navigate to="/overview" replace />} />
               <Route path="/overview" element={<Overview />} />
@@ -64,7 +68,7 @@ function App() {
               <Route path="/filaments/new" element={<FilamentForm />} />
               <Route path="/filaments/:id/edit" element={<FilamentForm />} />
               <Route path="/stats" element={<Stats />} />
-              <Route path="/settings" element={<Settings desktop={desktop} />} />
+              <Route path="/settings" element={<Settings desktop={desktop} updates={updates} />} />
             </Routes>
           </main>
         </div>

@@ -90,16 +90,21 @@ class DesktopIntegration(unittest.TestCase):
             folder = Path(temp) / "data"
             folder.mkdir()
             script = (
-                "import sys,io; "
+                "import sys; "
                 f"sys.path.insert(0,{str(ROOT / 'backend')!r}); "
                 f"sys._MEIPASS={str(resources)!r}; "
                 "from app import desktop_updates; "
-                "desktop_updates.urlopen=lambda *a,**k: io.BytesIO(b'{\"tag_name\":\"v99.0.0\"}'); "
+                "desktop_updates.latest_release=lambda version: ('v99.0.0', {'assets': [{"
+                "'name': 'Filament.Tracker_99.0.0_x64-setup.exe', 'state': 'uploaded', "
+                "'size': 123, 'digest': 'sha256:' + 'a' * 64}]}); "
+                "desktop_updates.launch_update=lambda *a: type('FailedInstaller', (), {'poll': lambda self: 2})(); "
                 "desktop_updates.webbrowser.open=lambda url: url==desktop_updates.RELEASES_URL; "
                 "import desktop_entry; desktop_entry.main()"
             )
             _, client, base, bootstrap = self.start_backend(folder, [sys.executable, "-c", script])
             self.assert_status(401, lambda: self.request(client, base + "/api/desktop/updates"))
+            confirmed = {"version": "99.0.0", "sha256": "a" * 64}
+            self.assert_status(401, lambda: self.request(client, base + "/api/desktop/updates/install", "POST", confirmed))
             self.assert_status(401, lambda: self.request(client, base + "/api/desktop/updates/open", "POST"))
             self.assert_status(401, lambda: client.open(base + "/api/desktop/backups/download", timeout=10))
             client.open(bootstrap, timeout=10).close()
@@ -109,6 +114,11 @@ class DesktopIntegration(unittest.TestCase):
             _, result = self.request(client, base + "/api/desktop/updates")
             self.assertTrue(result["update_available"])
             self.assertEqual(result["latest_version"], "99.0.0")
+            self.assert_status(403, lambda: self.request(client, base + "/api/desktop/updates/install", "POST",
+                                                        confirmed, headers={"Origin": "https://untrusted.example"}))
+            self.assertEqual(self.request(client, base + "/api/desktop/updates/install", "POST", confirmed)[1],
+                             {"status": "started"})
+            self.assertEqual(self.request(client, base + "/api/desktop/updates/installation")[1], {"status": "failed"})
             self.assertEqual(self.request(client, base + "/api/desktop/updates/open", "POST")[0], 200)
             self.assert_status(403, lambda: self.request(client, base + "/api/desktop/updates/open", "POST",
                                                         headers={"Origin": "https://untrusted.example"}))
