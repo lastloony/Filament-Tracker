@@ -1,4 +1,4 @@
-from sqlalchemy import func, select, update
+from sqlalchemy import func, insert, literal, select, update
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
@@ -61,6 +61,9 @@ def update_filament(db: Session, filament: models.Filament, data: schemas.Filame
 
 
 def delete_filament(db: Session, filament: models.Filament) -> None:
+    # SQLite does not enforce foreign keys by default.
+    history = models.FilamentConsumption
+    db.execute(update(history).where(history.filament_id == filament.id).values(filament_id=None))
     db.delete(filament)
     db.commit()
 
@@ -68,19 +71,45 @@ def delete_filament(db: Session, filament: models.Filament) -> None:
 def consume_filament(db: Session, filament_id: int, weight_used_g: int | None) -> models.Filament | None:
     if weight_used_g is not None and weight_used_g <= 0:
         raise ValueError("Расход должен быть больше нуля")
-    query = update(models.Filament).where(models.Filament.id == filament_id)
+    spool = models.Filament
+    remaining = spool.weight_remaining_g
     if weight_used_g is None:
-        query = query.values(weight_remaining_g=0)
+        used, new_remaining, enough_stock = remaining, literal(0), remaining > 0
     else:
-        remaining = models.Filament.weight_remaining_g
-        query = query.where(remaining >= weight_used_g).values(weight_remaining_g=remaining - weight_used_g)
+        used, new_remaining, enough_stock = literal(weight_used_g), remaining - weight_used_g, remaining >= weight_used_g
 
-    filament = db.scalars(query.returning(models.Filament), execution_options={"populate_existing": True}).one_or_none()
-    if filament is None:
+    # INSERT ... SELECT acquires SQLite's write lock before reading the current stock.
+    # The stock update and the history row then commit together.
+    history = models.FilamentConsumption
+    recorded_remaining = db.scalar(
+        insert(history)
+        .from_select(
+            ["filament_id", "brand", "material", "color", "color_hex", "weight_used_g", "weight_remaining_g"],
+            select(spool.id, spool.brand, spool.material, spool.color, spool.color_hex, used, new_remaining)
+            .where(spool.id == filament_id, enough_stock),
+        )
+        .returning(history.weight_remaining_g)
+    )
+    if recorded_remaining is None:
         db.rollback()
-        return None
+        return get_filament(db, filament_id) if weight_used_g is None else None
+
+    query = update(spool).where(spool.id == filament_id).values(weight_remaining_g=recorded_remaining).returning(spool)
+    filament = db.scalars(query, execution_options={"populate_existing": True}).one()
     db.commit()
     return filament
+
+
+def list_filament_consumption(
+    db: Session, *, filament_id: int | None, before_id: int | None, limit: int,
+) -> list[models.FilamentConsumption]:
+    history = models.FilamentConsumption
+    query = select(history)
+    if filament_id is not None:
+        query = query.where(history.filament_id == filament_id)
+    if before_id is not None:
+        query = query.where(history.id < before_id)
+    return list(db.scalars(query.order_by(history.id.desc()).limit(limit)))
 
 
 def _stats_by_field(db: Session, field) -> list[Row]:

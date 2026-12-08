@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
@@ -90,6 +90,30 @@ class FilamentUpdate(BaseModel):
 
 class FilamentConsume(BaseModel):
     weight_used_g: int = Field(gt=0, strict=True)
+
+
+class FilamentConsumptionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    filament_id: int | None
+    brand: str
+    material: str
+    color: str | None
+    color_hex: str | None
+    weight_used_g: int
+    weight_remaining_g: int
+    created_at: datetime
+
+    @field_validator("created_at")
+    @classmethod
+    def set_utc_timezone(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+class FilamentConsumptionPage(BaseModel):
+    items: list[FilamentConsumptionRead]
+    next_before_id: int | None
 
 
 class FilamentRead(FilamentBase):

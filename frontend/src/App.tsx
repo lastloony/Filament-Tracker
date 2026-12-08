@@ -4,6 +4,7 @@ import { Login } from './pages/Login'
 import { Overview } from './pages/Overview'
 import { FilamentList } from './pages/FilamentList'
 import { FilamentForm } from './pages/FilamentForm'
+import { ConsumptionHistory } from './pages/ConsumptionHistory'
 import { Stats } from './pages/Stats'
 import { Settings } from './pages/Settings'
 import { DesktopUpdateNotice } from './components/DesktopUpdates'
@@ -46,6 +47,7 @@ function App() {
             <div className="nav-links">
               <Link to="/overview">Остатки</Link>
               <Link to="/filaments">Филамент</Link>
+              <Link to="/consumption">История расхода</Link>
               <Link to="/stats">Статистика</Link>
               <Link to="/settings">Настройки</Link>
             </div>
@@ -67,6 +69,7 @@ function App() {
               <Route path="/filaments" element={<FilamentList />} />
               <Route path="/filaments/new" element={<FilamentForm />} />
               <Route path="/filaments/:id/edit" element={<FilamentForm />} />
+              <Route path="/consumption" element={<ConsumptionHistory />} />
               <Route path="/stats" element={<Stats />} />
               <Route path="/settings" element={<Settings desktop={desktop} updates={updates} />} />
             </Routes>
