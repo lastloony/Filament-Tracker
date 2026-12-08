@@ -44,6 +44,24 @@ export type ListFilamentsParams = {
   offset?: number
 }
 
+type FilamentConsumption = Pick<Filament, 'id' | 'brand' | 'material' | 'color' | 'color_hex' | 'weight_remaining_g' | 'created_at'> & {
+  filament_id: number | null
+  weight_used_g: number
+}
+
+export type FilamentConsumptionPage = {
+  items: FilamentConsumption[]
+  next_before_id: number | null
+}
+
+export function listFilamentConsumption(filamentId?: number, beforeId?: number): Promise<FilamentConsumptionPage> {
+  const query = new URLSearchParams()
+  if (filamentId !== undefined) query.set('filament_id', String(filamentId))
+  if (beforeId !== undefined) query.set('before_id', String(beforeId))
+  const qs = query.toString()
+  return apiFetch(`/filaments/consumption${qs ? `?${qs}` : ''}`)
+}
+
 export function listFilaments(params: ListFilamentsParams = {}): Promise<Filament[]> {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {

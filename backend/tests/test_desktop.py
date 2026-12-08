@@ -102,6 +102,7 @@ class DesktopIntegration(unittest.TestCase):
                 "import desktop_entry; desktop_entry.main()"
             )
             _, client, base, bootstrap = self.start_backend(folder, [sys.executable, "-c", script])
+            self.assert_status(401, lambda: self.request(client, base + "/api/filaments/consumption"))
             self.assert_status(401, lambda: self.request(client, base + "/api/desktop/updates"))
             confirmed = {"version": "99.0.0", "sha256": "a" * 64}
             self.assert_status(401, lambda: self.request(client, base + "/api/desktop/updates/install", "POST", confirmed))
@@ -166,6 +167,15 @@ class DesktopIntegration(unittest.TestCase):
                 self.assert_status(422, lambda: self.request(client, base + f"/api/filaments/{unpriced['id']}", "PATCH", {"color": invalid_color}))
             self.request(client, base + "/api/settings/reorder-rules", "POST",
                          {"material": "PLA", "color": "Чёрный", "threshold_g": 100})
+            filament_id = unpriced["id"]
+            _, updated = self.request(client, base + f"/api/filaments/{filament_id}/consume", "POST",
+                                      {"weight_used_g": 25})
+            self.assertEqual(updated["weight_remaining_g"], 775)
+            _, history = self.request(client, base + f"/api/filaments/consumption?filament_id={filament_id}")
+            self.assertIsNone(history["next_before_id"])
+            self.assertEqual(len(history["items"]), 1)
+            self.assertEqual(history["items"][0]["weight_used_g"], 25)
+            self.assertTrue(history["items"][0]["created_at"].endswith("Z"))
             _, filaments = self.request(client, base + "/api/filaments")
             exported = Path(temp) / "manual-backup.db"
             with client.open(base + "/api/desktop/backups/download", timeout=10) as response:
@@ -177,6 +187,7 @@ class DesktopIntegration(unittest.TestCase):
             with closing(sqlite3.connect(exported)) as snapshot:
                 self.assertEqual(snapshot.execute("PRAGMA integrity_check").fetchone()[0], "ok")
                 self.assertEqual(snapshot.execute("SELECT count(*) FROM filaments").fetchone()[0], len(filaments))
+                self.assertEqual(snapshot.execute("SELECT weight_used_g FROM filament_consumptions").fetchone()[0], 25)
                 self.assertEqual(snapshot.execute("SELECT count(*) FROM brands").fetchone()[0], 18)
                 self.assertEqual(snapshot.execute("SELECT code FROM currencies WHERE is_base=1").fetchone()[0], "EUR")
                 self.assertEqual(snapshot.execute("SELECT count(*) FROM reorder_rules").fetchone()[0], 1)

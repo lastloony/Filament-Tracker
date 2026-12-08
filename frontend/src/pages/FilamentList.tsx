@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   createColumnHelper,
   flexRender,
@@ -151,6 +151,8 @@ export function FilamentList() {
       cell: (c) => (
         <div className="row-actions">
           <FilamentConsumption filament={c.row.original} onSaved={replaceRow} />
+          <Link className="link-button" to={`/consumption?filament_id=${c.row.original.id}`}
+            aria-label={`История расхода катушки #${c.row.original.id}`}>История</Link>
           <button type="button" onClick={() => navigate(`/filaments/${c.row.original.id}/edit`)}>
             Изменить
           </button>
